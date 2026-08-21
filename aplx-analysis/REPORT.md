@@ -381,6 +381,46 @@ open-to-close (APLD did −56% to this short on 2022-07-19).
 
 ---
 
+## APLX vs APLD from listing day ($10,000 on 2025-09-09)
+
+Same 239 sessions through 2026-08-20. APLX opened 9.2567 and closed 10.34. APLD opened 14.77 and
+closed 28.65. They moved the same open-to-close direction on 237 of 239 days; APLX's daily move was
+about 2× APLD's.
+
+| Rule | APLX | APLD | APLD − APLX |
+|---|---:|---:|---:|
+| **Short open→close, 100%** | **$3,570.18 (−64.30%)** | **$7,335.04 (−26.65%)** | **+$3,764.86** |
+| Short open→close, 25% | $10,563.00 (+5.63%) | $10,004.14 (+0.04%) | −$558.86 |
+| Long open→close, 100% | $1,128.60 (−88.71%) | $6,017.32 (−39.83%) | +$4,888.72 |
+| Overnight only | $98,974.60 (+889.75%) | $32,235.98 (+222.36%) | −$66,738.62 |
+| Buy and hold | $11,170.29 (+11.70%) | $19,397.43 (+93.97%) | +$8,227.14 |
+
+The daily short still lost in **both**. APLD only lost less: you keep $7,335 instead of $3,570.
+Buy-and-hold APLD is the comparison that actually made money ($19,397 vs $11,170). Overnight is
+where 2× leverage *helped* (APLX $98,975 vs APLD $32,236) — that is the opposite of this strategy.
+
+Month-end capital of the **100% short** (one $10k started 2025-09-09):
+
+| Month | APLX | APLD | Difference |
+|---|---:|---:|---:|
+| 2025-09 | $4,304.11 | $6,453.38 | +$2,149 |
+| 2025-10 | $5,609.87 | $7,430.81 | +$1,821 |
+| 2025-11 | $6,505.46 | $7,941.96 | +$1,437 |
+| 2025-12 | $7,504.40 | $8,434.20 | +$930 |
+| 2026-01 | $4,180.96 | $6,453.06 | +$2,272 |
+| 2026-02 | $3,223.35 | $6,096.47 | +$2,873 |
+| 2026-03 | $2,889.30 | $6,125.96 | +$3,237 |
+| 2026-04 | $1,991.26 | $5,269.51 | +$3,278 |
+| 2026-05 | $1,037.86 | $3,924.47 | +$2,887 |
+| 2026-06 | $1,747.97 | $5,127.27 | +$3,379 |
+| 2026-07 | $3,830.78 | $7,621.86 | +$3,791 |
+| 2026-08 | **$3,570.18** | **$7,335.04** | **+$3,765** |
+
+Both shorts peaked 2025-11-21 (APLX $10,735, APLD $10,183) and bottomed 2026-05-21 (APLX $928,
+APLD $3,687).
+
+---
+
 ## Assumptions
 
 This backtest assumes all of the following, none of which hold exactly in practice:
