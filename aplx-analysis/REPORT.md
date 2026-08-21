@@ -383,6 +383,17 @@ open-to-close (APLD did −56% to this short on 2022-07-19).
 
 ## APLX vs APLD from listing day ($10,000 on 2025-09-09)
 
+**What “sell at the open, buy at the close” actually is depends on what you start with.**
+
+Same two orders, 239 days, APLX:
+
+| You start with | What you are during the day | What you are overnight | $10k becomes |
+|---|---|---|---:|
+| **Cash** (short the open, buy to cover at the close) | short | cash | **$3,570** |
+| **Shares** (sell *your* APLX at the open, buy it back at the close) | cash / flat | long | **$98,975** |
+
+The $3,570 number is **not** overnight. Overnight is the share-owner version: you dump the stock for the regular session and own it again from close until the next open.
+
 Same 239 sessions through 2026-08-20. APLX opened 9.2567 and closed 10.34. APLD opened 14.77 and
 closed 28.65. They moved the same open-to-close direction on 237 of 239 days; APLX's daily move was
 about 2× APLD's.
