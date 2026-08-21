@@ -332,6 +332,56 @@ unsafe. It is not enough to claim a filtered, smaller-size version will keep wor
 
 ---
 
+## "Wouldn't lots of stocks 100x with sell-open / buy-close over enough time?"
+
+No. That result shows up when you **already know which names died**, or when you mix this rule up
+with the **overnight** hold (buy close, sell next open). It does not show up on ordinary stocks you
+short every day at full size.
+
+Same $10,000, 100% notional short at the open and cover at the close, daily bars through 2026-08-20:
+
+| Name | First day | Days | This short | Buy and hold |
+|---|---|---:|---:|---:|
+| SPY | 1993-01-29 | 8,447 | **$3,616 (0.36×)** | $173,441 (17.3×) |
+| QQQ | 1999-03-10 | 6,905 | $5,040 (0.50×) | 13.9× |
+| IWM | 2000-05-26 | 6,597 | $10,236 (1.02×) | 6.5× |
+| AAPL | 1990-01-02 | 9,226 | $63 (0.01×) | 989× |
+| NVDA | 1999-01-22 | 6,937 | $19 (~0×) | 4,957× |
+| TSLA | 2010-06-29 | 4,061 | $461 (0.05×) | 272× |
+| APLD | 2022-04-13 | 1,092 | $343 (0.03×) | 6.1× |
+| TQQQ | 2010-02-11 | 4,156 | $69 (0.01×) | 346× |
+| SQQQ | 2010-02-11 | 4,156 | $126,046 (**12.6×**) | ~0× |
+| APLX | 2025-09-09 | 239 | $3,570 (0.36×) | 1.12× |
+
+The famous names did the opposite of 100× for this short: they 100×–5,000× **if you were long**.
+Shorting them every open went to approximately zero. The one big winner in that table is **SQQQ**, a
+3× inverse Nasdaq ETF that decayed toward zero in a 16-year bull market — shorting a product that
+was designed to die. That is still 12.6× with a −59% drawdown, not 100×, and it required holding a
+full-size short through every bear-market bounce.
+
+Where people get the 100× story:
+
+1. **Hindsight on the names that died.** If you only keep stocks that later went to zero, of course
+   a daily short looks like a money printer. You do not get to know that list in 1999. NVDA is in
+   the same universe as the ones that died.
+2. **Mixing this up with overnight.** Almost all of SPY's 17.3× since 1993 was earned **from close
+   to next open** (overnight-only: 13.6×). Long open-to-close was only 1.28× in 33 years. Short
+   open-to-close was 0.36×. The well-documented "intraday is weak" fact is real; it is **not** the
+   same as "shorting the day 100×s."
+3. **Crash windows and 2×/3× products.** APLX's last two months (+177%) and SQQQ's lifetime are this
+   class. They are path-dependent jackpots, not a general law of stocks.
+4. **Tiny size on a huge basket.** A 0.1% sleeve in 1,000 names does not blow up when one name
+   doubles against you. That is a different strategy than $10k, 100% in one ticker. Even then the
+   market-wide version is roughly "short SPY during the day," which lost money for 33 years.
+
+**Over enough time, compounding a full-size short on a name that tends to go up is how you get
+wiped out, not 100×.** Time helps a positive-drift long. It punishes a 100% short that is wrong on
+average, because the up days are larger than the down days and a stock can rise more than 100%
+open-to-close (APLD did −56% to this short on 2022-07-19).
+
+---
+
+
 ## Assumptions
 
 This backtest assumes all of the following, none of which hold exactly in practice:
