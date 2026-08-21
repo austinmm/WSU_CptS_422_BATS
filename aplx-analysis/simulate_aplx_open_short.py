@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Simulate a daily sell-the-open / cover-the-close short in APLX (Tradr 2X Long APLD Daily ETF).
 
-Strategy, per completed regular session in the window:
+Strategy, per completed regular session in a window:
   1. Short 100% of current capital at the official regular-session open.
   2. Buy to cover the entire short at the official regular-session close.
   3. Hold cash overnight (no gap exposure).
@@ -9,8 +9,13 @@ Strategy, per completed regular session in the window:
 
 Daily simple return of a full-notional short: r = (Open - Close) / Open
 
+Two independent windows are simulated, each starting fresh at $10,000:
+  * 2-month: 2026-06-22 .. 2026-08-20
+  * 1-month: 2026-07-21 .. 2026-08-20
+The 1-month run is NOT the tail of the 2-month equity curve; it is a separate $10,000 start.
+
 Primary data is the local Yahoo Finance chart JSON. A second independent source
-(Nasdaq historical API) is used to verify every open/close in the window.
+(Nasdaq historical API) is used to verify every open/close in both windows.
 
 Usage:
     python3 simulate_aplx_open_short.py                # use cached local data
@@ -43,8 +48,14 @@ NASDAQ_URL = (
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
 
 # Completed regular sessions only. Today is 2026-08-21 pre-open, so it is excluded.
-WINDOW_START = dt.date(2026, 7, 21)
 WINDOW_END = dt.date(2026, 8, 20)
+TWO_MONTH_START = dt.date(2026, 6, 22)   # 2 calendar months back lands on Sun 6/21; first session is 6/22
+ONE_MONTH_START = dt.date(2026, 7, 21)
+
+WINDOWS = [
+    ("2-month", TWO_MONTH_START, WINDOW_END),
+    ("1-month", ONE_MONTH_START, WINDOW_END),
+]
 
 START_CAPITAL = Decimal("10000.00")
 COST_CASES_BPS = [0, 5, 10, 20]  # round-trip friction, basis points of notional per day
@@ -128,7 +139,7 @@ def load_nasdaq(path: str) -> dict[dt.date, dict]:
 
 
 def cross_check(yahoo: dict, nasdaq: dict, dates: list[dt.date]) -> tuple[int, int]:
-    """Compare open/close between sources over the simulation window."""
+    """Compare open/close between sources across the given dates."""
     checked = mismatched = 0
     for d in dates:
         if d not in nasdaq:
@@ -143,6 +154,24 @@ def cross_check(yahoo: dict, nasdaq: dict, dates: list[dt.date]) -> tuple[int, i
                 file=sys.stderr,
             )
     return checked, mismatched
+
+
+def build_rows(yahoo: dict[dt.date, dict], start: dt.date, end: dt.date) -> list[dict]:
+    rows = []
+    for d in sorted(d for d in yahoo if start <= d <= end):
+        bar = yahoo[d]
+        o, c = bar["open"], bar["close"]
+        rows.append({
+            "date": d,
+            "open": o,
+            "high": bar["high"],
+            "low": bar["low"],
+            "close": c,
+            "volume": bar["volume"],
+            "intraday_chg_pct": (c - o) / o,
+            "strategy_ret_pct": (o - c) / o,
+        })
+    return rows
 
 
 # ---------------------------------------------------------------------- simulation
@@ -183,6 +212,125 @@ def pct(d: Decimal, places: str = "0.01") -> str:
     return f"{(d * 100).quantize(Decimal(places), rounding=ROUND_HALF_UP)}%"
 
 
+def analyze(label: str, rows: list[dict]) -> dict:
+    """Everything the report needs about one window."""
+    ending, curve = simulate(rows, 0)
+    mdd, peak_i, trough_i = max_drawdown(curve)
+
+    long_cap = START_CAPITAL
+    for row in rows:
+        long_cap *= Decimal(1) + row["intraday_chg_pct"]
+
+    overnight_cap = START_CAPITAL
+    gaps = []
+    for i, row in enumerate(rows):
+        if i == 0:
+            continue
+        gap = (row["open"] - rows[i - 1]["close"]) / rows[i - 1]["close"]
+        gaps.append((row["date"], gap))
+        overnight_cap *= Decimal(1) + gap
+
+    abs_gaps = sorted(abs(g) for _, g in gaps)
+    mid = len(abs_gaps) // 2
+    median_abs = (
+        abs_gaps[mid] if len(abs_gaps) % 2
+        else (abs_gaps[mid - 1] + abs_gaps[mid]) / 2
+    )
+
+    first_open, last_close = rows[0]["open"], rows[-1]["close"]
+    bh_ret = (last_close - first_open) / first_open
+
+    triggers = [
+        (row["date"], (row["low"] - rows[i - 1]["close"]) / rows[i - 1]["close"])
+        for i, row in enumerate(rows)
+        if i > 0 and row["low"] is not None
+        and (row["low"] - rows[i - 1]["close"]) / rows[i - 1]["close"] <= Decimal("-0.10")
+    ]
+
+    return {
+        "label": label,
+        "rows": rows,
+        "n": len(rows),
+        "start": rows[0]["date"],
+        "end": rows[-1]["date"],
+        "ending": ending,
+        "curve": curve,
+        "total_ret": ending / START_CAPITAL - Decimal(1),
+        "costs": {b: simulate(rows, b)[0] for b in COST_CASES_BPS},
+        "win_days": sum(1 for r in rows if r["strategy_ret_pct"] > 0),
+        "best": max(rows, key=lambda r: r["strategy_ret_pct"]),
+        "worst": min(rows, key=lambda r: r["strategy_ret_pct"]),
+        "mdd": mdd,
+        "mdd_peak_i": peak_i,
+        "mdd_trough_i": trough_i,
+        "first_open": first_open,
+        "last_close": last_close,
+        "bh_ret": bh_ret,
+        "bh_end": START_CAPITAL * (Decimal(1) + bh_ret),
+        "long_end": long_cap,
+        "overnight_end": overnight_cap,
+        "gaps": gaps,
+        "mean_abs_gap": sum(abs_gaps) / len(abs_gaps),
+        "median_abs_gap": median_abs,
+        "big_gaps": sum(1 for g in abs_gaps if g > Decimal("0.05")),
+        "up_gap": max(gaps, key=lambda t: t[1]),
+        "down_gap": min(gaps, key=lambda t: t[1]),
+        "mean_abs_intraday": sum(abs(r["intraday_chg_pct"]) for r in rows) / len(rows),
+        "rule201": triggers,
+    }
+
+
+def print_window(s: dict) -> None:
+    def curve_date(i: int) -> str:
+        return "start" if i == 0 else s["rows"][i - 1]["date"].isoformat()
+
+    print()
+    print("=" * 96)
+    print(f"{s['label'].upper()} WINDOW  {s['start']} .. {s['end']}   "
+          f"({s['n']} completed trading days)   fresh ${money(START_CAPITAL):,.2f} start")
+    print("=" * 96)
+    print(f"Starting capital        : ${money(START_CAPITAL):,.2f}")
+    print(f"ENDING CAPITAL          : ${money(s['ending']):,.2f}")
+    print(f"Total strategy return   : {pct(s['total_ret'])}")
+    print(f"Win days                : {s['win_days']}/{s['n']} "
+          f"({s['win_days'] / s['n'] * 100:.1f}%)")
+    print(f"Best day                : {s['best']['date']} {pct(s['best']['strategy_ret_pct'])}")
+    print(f"Worst day               : {s['worst']['date']} {pct(s['worst']['strategy_ret_pct'])}")
+    print(f"Max drawdown            : {pct(s['mdd'])} "
+          f"(${money(s['curve'][s['mdd_peak_i']]):,.2f} on {curve_date(s['mdd_peak_i'])} -> "
+          f"${money(s['curve'][s['mdd_trough_i']]):,.2f} on {curve_date(s['mdd_trough_i'])})")
+
+    print()
+    print("Cost sensitivity (round-trip friction per day, on notional):")
+    for bps, end_c in s["costs"].items():
+        print(f"  {bps:>3d} bps/day -> ${money(end_c):>12,.2f}   "
+              f"({pct(end_c / START_CAPITAL - Decimal(1))})")
+
+    print()
+    print("Comparisons over the same window:")
+    print(f"  Buy & hold (first open {s['first_open']} -> last close {s['last_close']}): "
+          f"${money(s['bh_end']):,.2f}  ({pct(s['bh_ret'])})")
+    print(f"  Long open->close, compounded daily (inverse of strategy):        "
+          f"${money(s['long_end']):,.2f}  ({pct(s['long_end'] / START_CAPITAL - Decimal(1))})")
+    print(f"  Overnight only, close->next open (the leg this strategy avoids): "
+          f"${money(s['overnight_end']):,.2f}  "
+          f"({pct(s['overnight_end'] / START_CAPITAL - Decimal(1))})")
+
+    print()
+    print("Overnight gap profile (the exposure this strategy sits out):")
+    print(f"  overnight transitions   : {len(s['gaps'])}")
+    print(f"  mean abs gap            : {pct(s['mean_abs_gap'])}")
+    print(f"  median abs gap          : {pct(s['median_abs_gap'])}")
+    print(f"  gaps > 5% abs           : {s['big_gaps']} of {len(s['gaps'])}")
+    print(f"  largest up gap          : {s['up_gap'][0]} {pct(s['up_gap'][1])}")
+    print(f"  largest down gap        : {s['down_gap'][0]} {pct(s['down_gap'][1])}")
+    print(f"  mean abs intraday move  : {pct(s['mean_abs_intraday'])}")
+    print(f"  Rule 201 trigger days   : {len(s['rule201'])} of {s['n']} "
+          f"(traded >10% below prior close)")
+    for d, v in s["rule201"]:
+        print(f"      {d} {pct(v)}")
+
+
 # ---------------------------------------------------------------------------- main
 
 
@@ -204,46 +352,37 @@ def main() -> int:
     print(f"adjclose == close on every Yahoo bar: {adj_clean} "
           f"(=> no split/dividend adjustment, raw prints are usable)")
 
-    dates = sorted(d for d in yahoo if WINDOW_START <= d <= WINDOW_END)
-    if not dates:
-        print("No bars in window.", file=sys.stderr)
-        return 1
+    if max(yahoo) > WINDOW_END:
+        print(f"Excluded bar(s) after {WINDOW_END} (today's session is not complete)")
 
-    latest = max(yahoo)
-    if latest > WINDOW_END:
-        print(f"Excluded in-progress/after-window bar(s) at or after {WINDOW_END + dt.timedelta(days=1)}")
+    stats: dict[str, dict] = {}
+    for label, start, end in WINDOWS:
+        rows = build_rows(yahoo, start, end)
+        if not rows:
+            print(f"No bars in {label} window.", file=sys.stderr)
+            return 1
+        stats[label] = analyze(label, rows)
 
-    checked, mismatched = cross_check(yahoo, nasdaq, dates)
-    print(f"Cross-check    : {checked}/{len(dates)} window days verified, {mismatched} mismatch(es)")
+    full = stats["2-month"]["rows"]          # superset; drives the CSV
+    checked, mismatched = cross_check(yahoo, nasdaq, [r["date"] for r in full])
+    print(f"Cross-check    : {checked}/{len(full)} days verified vs Nasdaq, "
+          f"{mismatched} mismatch(es)")
 
-    rows = []
-    for d in dates:
-        bar = yahoo[d]
-        o, c = bar["open"], bar["close"]
-        rows.append({
-            "date": d,
-            "open": o,
-            "high": bar["high"],
-            "low": bar["low"],
-            "close": c,
-            "volume": bar["volume"],
-            "intraday_chg_pct": (c - o) / o,
-            "strategy_ret_pct": (o - c) / o,
-        })
-
-    # Equity curve at zero cost, recorded per day for the CSV.
-    capital = START_CAPITAL
-    for row in rows:
-        capital *= Decimal(1) + row["strategy_ret_pct"]
-        row["capital_after_close"] = money(capital)
+    # --------------------------------------------------------------- CSV
+    _, curve_2mo = simulate(full, 0)
+    curve_1mo_map = {
+        r["date"]: v
+        for r, v in zip(stats["1-month"]["rows"], stats["1-month"]["curve"][1:])
+    }
 
     with open(OUT_CSV, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow([
             "date", "open", "high", "low", "close", "volume",
-            "intraday_chg_pct", "strategy_ret_pct", "capital_after_close",
+            "intraday_chg_pct", "strategy_ret_pct", "capital_2mo", "capital_1mo",
         ])
-        for row in rows:
+        for i, row in enumerate(full):
+            c1 = curve_1mo_map.get(row["date"])
             w.writerow([
                 row["date"].isoformat(),
                 f"{row['open'].normalize():f}",
@@ -253,121 +392,121 @@ def main() -> int:
                 row["volume"],
                 f"{row['intraday_chg_pct'] * 100:.4f}",
                 f"{row['strategy_ret_pct'] * 100:.4f}",
-                f"{row['capital_after_close']:.2f}",
+                f"{money(curve_2mo[i + 1]):.2f}",
+                f"{money(c1):.2f}" if c1 is not None else "",
             ])
-    print(f"Wrote CSV      : {OUT_CSV} ({len(rows)} rows)")
+    print(f"Wrote CSV      : {OUT_CSV} ({len(full)} rows, "
+          f"capital_1mo blank before {ONE_MONTH_START})")
 
-    ending, curve = simulate(rows, 0)
-    ending_m = money(ending)
-    total_ret = ending / START_CAPITAL - Decimal(1)
-
+    # ------------------------------------------------- day-by-day (2-month path)
     print()
     print("=" * 96)
-    print(f"WINDOW {dates[0]} .. {dates[-1]}   ({len(rows)} completed trading days)")
+    print(f"DAY-BY-DAY, 2-MONTH PATH  ({full[0]['date']} .. {full[-1]['date']})")
     print("=" * 96)
-    print(f"{'date':<12}{'open':>9}{'close':>9}{'intraday %':>13}{'strategy %':>13}{'capital':>15}")
+    print(f"{'date':<12}{'open':>9}{'close':>9}{'intraday %':>13}{'strategy %':>13}"
+          f"{'cap 2mo':>14}{'cap 1mo':>14}")
     print("-" * 96)
-    for row in rows:
+    for i, row in enumerate(full):
+        if row["date"] == ONE_MONTH_START:
+            print(f"{'':-<40} 1-MONTH RUN STARTS HERE, FRESH $10,000 {'':-<17}")
+        c1 = curve_1mo_map.get(row["date"])
         print(
             f"{row['date'].isoformat():<12}"
             f"{float(row['open']):>9.3f}{float(row['close']):>9.3f}"
             f"{float(row['intraday_chg_pct']) * 100:>12.2f}%"
             f"{float(row['strategy_ret_pct']) * 100:>12.2f}%"
-            f"{float(row['capital_after_close']):>15,.2f}"
+            f"{float(money(curve_2mo[i + 1])):>14,.2f}"
+            f"{(f'{float(money(c1)):,.2f}' if c1 is not None else '-'):>14}"
         )
     print("-" * 96)
 
-    best = max(rows, key=lambda r: r["strategy_ret_pct"])
-    worst = min(rows, key=lambda r: r["strategy_ret_pct"])
-    mdd, peak_i, trough_i = max_drawdown(curve)
-    win_days = sum(1 for r in rows if r["strategy_ret_pct"] > 0)
+    for label, _, _ in WINDOWS:
+        print_window(stats[label])
 
-    def curve_date(i: int) -> str:
-        return "start" if i == 0 else rows[i - 1]["date"].isoformat()
+    # ------------------------------------------------------------ comparison
+    two, one = stats["2-month"], stats["1-month"]
+    print()
+    print("=" * 96)
+    print("SIDE-BY-SIDE (each window starts independently at $10,000)")
+    print("=" * 96)
+    fmt = "{:<44}{:>24}{:>24}"
+    print(fmt.format("metric", "2-month", "1-month"))
+    print("-" * 96)
+    print(fmt.format("window", f"{two['start']}..{two['end']}", f"{one['start']}..{one['end']}"))
+    print(fmt.format("trading days", two["n"], one["n"]))
+    print(fmt.format("ENDING CAPITAL (0 bps)",
+                     f"${money(two['ending']):,.2f}", f"${money(one['ending']):,.2f}"))
+    print(fmt.format("total return (0 bps)", pct(two["total_ret"]), pct(one["total_ret"])))
+    print(fmt.format("ending capital (10 bps/day)",
+                     f"${money(two['costs'][10]):,.2f}", f"${money(one['costs'][10]):,.2f}"))
+    print(fmt.format("total return (10 bps/day)",
+                     pct(two['costs'][10] / START_CAPITAL - 1),
+                     pct(one['costs'][10] / START_CAPITAL - 1)))
+    print(fmt.format("buy & hold", f"${money(two['bh_end']):,.2f} ({pct(two['bh_ret'])})",
+                     f"${money(one['bh_end']):,.2f} ({pct(one['bh_ret'])})"))
+    print(fmt.format("long open->close",
+                     f"${money(two['long_end']):,.2f} "
+                     f"({pct(two['long_end'] / START_CAPITAL - 1)})",
+                     f"${money(one['long_end']):,.2f} "
+                     f"({pct(one['long_end'] / START_CAPITAL - 1)})"))
+    print(fmt.format("overnight only",
+                     f"${money(two['overnight_end']):,.2f} "
+                     f"({pct(two['overnight_end'] / START_CAPITAL - 1)})",
+                     f"${money(one['overnight_end']):,.2f} "
+                     f"({pct(one['overnight_end'] / START_CAPITAL - 1)})"))
+    print(fmt.format("win rate",
+                     f"{two['win_days']}/{two['n']} ({two['win_days']/two['n']*100:.1f}%)",
+                     f"{one['win_days']}/{one['n']} ({one['win_days']/one['n']*100:.1f}%)"))
+    print(fmt.format("best day",
+                     f"{two['best']['date']} {pct(two['best']['strategy_ret_pct'])}",
+                     f"{one['best']['date']} {pct(one['best']['strategy_ret_pct'])}"))
+    print(fmt.format("worst day",
+                     f"{two['worst']['date']} {pct(two['worst']['strategy_ret_pct'])}",
+                     f"{one['worst']['date']} {pct(one['worst']['strategy_ret_pct'])}"))
+    print(fmt.format("max drawdown", pct(two["mdd"]), pct(one["mdd"])))
 
-    print(f"Starting capital        : ${money(START_CAPITAL):,.2f}")
-    print(f"ENDING CAPITAL          : ${ending_m:,.2f}")
-    print(f"Total strategy return   : {pct(total_ret)}")
-    print(f"Win days                : {win_days}/{len(rows)} ({win_days / len(rows) * 100:.1f}%)")
-    print(f"Best day                : {best['date']} {pct(best['strategy_ret_pct'])}")
-    print(f"Worst day               : {worst['date']} {pct(worst['strategy_ret_pct'])}")
-    print(f"Max drawdown            : {pct(mdd)} "
-          f"(${money(curve[peak_i]):,.2f} on {curve_date(peak_i)} -> "
-          f"${money(curve[trough_i]):,.2f} on {curve_date(trough_i)})")
+    # ------------------------------------------- first month vs second month split
+    leg_a = analyze("Leg A", [r for r in full if r["date"] < ONE_MONTH_START])
+    seg1_factor = leg_a["ending"] / START_CAPITAL
+    seg2_factor = one["ending"] / START_CAPITAL
 
     print()
-    print("Cost sensitivity (round-trip friction per day, on notional):")
-    for bps in COST_CASES_BPS:
-        end_c, _ = simulate(rows, bps)
-        print(f"  {bps:>3d} bps/day -> ${money(end_c):>12,.2f}   "
-              f"({pct(end_c / START_CAPITAL - Decimal(1))})")
+    print("=" * 96)
+    print("WHY THE TWO WINDOWS DIFFER: splitting the 2-month path in two")
+    print("=" * 96)
+    print(f"Leg A  {leg_a['start']} .. {leg_a['end']}  "
+          f"({leg_a['n']} days): $10,000.00 -> ${money(leg_a['ending']):,.2f}   "
+          f"({pct(seg1_factor - 1)})   factor {seg1_factor:.6f}")
+    print(f"Leg B  {one['start']} .. {one['end']}  "
+          f"({one['n']} days): $10,000.00 -> ${money(one['ending']):,.2f}   "
+          f"({pct(seg2_factor - 1)})   factor {seg2_factor:.6f}")
+    print(f"Leg A x Leg B = {seg1_factor * seg2_factor:.6f}  ->  "
+          f"${money(START_CAPITAL * seg1_factor * seg2_factor):,.2f}  "
+          f"= the 2-month ending capital")
+    print()
+    print(f"Leg A win rate            : {leg_a['win_days']}/{leg_a['n']} "
+          f"({leg_a['win_days'] / leg_a['n'] * 100:.1f}%)  vs Leg B "
+          f"{one['win_days']}/{one['n']} ({one['win_days'] / one['n'] * 100:.1f}%)")
+    print(f"Leg A buy & hold          : ${money(leg_a['bh_end']):,.2f} "
+          f"({pct(leg_a['bh_ret'])})   open {leg_a['first_open']} -> close {leg_a['last_close']}")
+    print(f"Leg A long open->close    : ${money(leg_a['long_end']):,.2f} "
+          f"({pct(leg_a['long_end'] / START_CAPITAL - 1)})")
+    print(f"Leg A @ 10 bps/day        : ${money(leg_a['costs'][10]):,.2f} "
+          f"({pct(leg_a['costs'][10] / START_CAPITAL - 1)})")
+    print(f"Leg A max drawdown        : {pct(leg_a['mdd'])}")
+    print(f"If Leg A had been flat, the 2-month run would have ended at "
+          f"${money(START_CAPITAL * seg2_factor):,.2f} (i.e. the 1-month result).")
+    print(f"APLX opens: {leg_a['first_open']} on {leg_a['start']} -> "
+          f"{one['rows'][0]['open']} on {one['start']} -> "
+          f"{full[-1]['close']} close on {full[-1]['date']}")
 
     print()
-    first_open = rows[0]["open"]
-    last_close = rows[-1]["close"]
-    bh_ret = (last_close - first_open) / first_open
-    bh_end = START_CAPITAL * (Decimal(1) + bh_ret)
-    print("Comparisons over the same window:")
-    print(f"  Buy & hold (first open {first_open} -> last close {last_close}): "
-          f"${money(bh_end):,.2f}  ({pct(bh_ret)})")
-
-    long_cap = START_CAPITAL
-    long_curve = [long_cap]
-    for row in rows:
-        long_cap *= Decimal(1) + row["intraday_chg_pct"]
-        long_curve.append(long_cap)
-    print(f"  Long open->close, compounded daily (inverse of strategy):        "
-          f"${money(long_cap):,.2f}  ({pct(long_cap / START_CAPITAL - Decimal(1))})")
-
-    overnight_cap = START_CAPITAL
-    for i, row in enumerate(rows):
-        if i == 0:
-            continue
-        gap = (row["open"] - rows[i - 1]["close"]) / rows[i - 1]["close"]
-        overnight_cap *= Decimal(1) + gap
-    print(f"  Overnight only, close->next open (the leg this strategy avoids): "
-          f"${money(overnight_cap):,.2f}  ({pct(overnight_cap / START_CAPITAL - Decimal(1))})")
-
-    print()
-    print("Overnight gap profile (the exposure this strategy sits out):")
-    gaps = [
-        (row["date"], (row["open"] - rows[i - 1]["close"]) / rows[i - 1]["close"])
-        for i, row in enumerate(rows)
-        if i > 0
-    ]
-    abs_gaps = sorted(abs(g) for _, g in gaps)
-    mean_abs = sum(abs_gaps) / len(abs_gaps)
-    mid = len(abs_gaps) // 2
-    median_abs = (
-        abs_gaps[mid] if len(abs_gaps) % 2
-        else (abs_gaps[mid - 1] + abs_gaps[mid]) / 2
-    )
-    big = sum(1 for g in abs_gaps if g > Decimal("0.05"))
-    up = max(gaps, key=lambda t: t[1])
-    down = min(gaps, key=lambda t: t[1])
-    print(f"  overnight transitions   : {len(gaps)}")
-    print(f"  mean abs gap            : {pct(mean_abs)}")
-    print(f"  median abs gap          : {pct(median_abs)}")
-    print(f"  gaps > 5% abs           : {big} of {len(gaps)}")
-    print(f"  largest up gap          : {up[0]} {pct(up[1])}")
-    print(f"  largest down gap        : {down[0]} {pct(down[1])}")
-    mean_intraday = sum(abs(r["intraday_chg_pct"]) for r in rows) / len(rows)
-    print(f"  mean abs intraday move  : {pct(mean_intraday)}")
-
-    # Reg SHO Rule 201: triggered when a security trades 10% below its prior close.
-    triggers = [
-        (row["date"], (row["low"] - rows[i - 1]["close"]) / rows[i - 1]["close"])
-        for i, row in enumerate(rows)
-        if i > 0 and row["low"] is not None
-        and (row["low"] - rows[i - 1]["close"]) / rows[i - 1]["close"] <= Decimal("-0.10")
-    ]
-    print(f"  Rule 201 trigger days   : {len(triggers)} of {len(rows)} "
-          f"(traded >10% below prior close)")
-    for d, v in triggers:
-        print(f"      {d} {pct(v)}")
-
-    print()
-    print(f"$10,000.00 -> ${ending_m:,.2f}")
+    print("=" * 96)
+    print(f"$10,000 on {two['start']} (2-month) -> ${money(two['ending']):,.2f}   "
+          f"({pct(two['total_ret'])})")
+    print(f"$10,000 on {one['start']} (1-month) -> ${money(one['ending']):,.2f}   "
+          f"({pct(one['total_ret'])})")
+    print("=" * 96)
     return 0
 
 
