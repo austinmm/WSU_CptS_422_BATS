@@ -381,7 +381,6 @@ open-to-close (APLD did −56% to this short on 2022-07-19).
 
 ---
 
-
 ## Assumptions
 
 This backtest assumes all of the following, none of which hold exactly in practice:
