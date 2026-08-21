@@ -247,6 +247,91 @@ that risk — and still loses, because the intraday leg it does hold is nearly a
 
 ---
 
+## Does this only work when the stock is going down?
+
+**Each day, yes. Over a stretch of days, no.**
+
+The short wins a given session if and only if that session's close is below its open. It does **not**
+automatically win because APLX is in a downtrend, because last week's close is lower, or because
+buy-and-hold is negative. Overnight drops are invisible to this design (it is in cash). A crash that
+happens as a gap-down, then a bounce into the close, **loses** for the short.
+
+The bust segment is the proof: from 2025-10-17 through 2026-08-20 APLX fell **77.51%** and shorting
+every open still lost **15.52%**. "Wait until it's going down" is not a sufficient fix.
+
+What the lifetime numbers actually say:
+
+| Fact | Number |
+|---|---|
+| Win rate (close &lt; open) | 121 / 239 = **50.6%** — a coin flip |
+| Average *daily* short return | **+0.26%** (there *was* a small open-to-close fade) |
+| Daily standard deviation | **11.43%** |
+| Sum of those daily returns, not compounded | +61% |
+| Same returns compounded at 100% notional | **−64.30%** |
+
+So the rule is not "it only works in bear markets." It is: there was a slight positive average fade,
+and 100% notional in 11% daily volatility turned that into ruin. A −44.56% day (2025-09-22) needs
++80.38% just to get back to even. That is why both the full-size short **and** the full-size long
+lost over the lifetime.
+
+Naive filters on this same 239-day file (cash on skipped days, still 100% on taken days):
+
+| Rule | Days taken | Ending $10k | Max DD |
+|---|---:|---:|---:|
+| Original (short every open) | 239 | $3,570 (−64%) | −91% |
+| Short only if prior close &lt; 20-day SMA ("downtrend") | 124 | $4,120 (−59%) | −89% |
+| Short only after a gap-up open (fade overnight strength) | 134 | $13,891 (+39%) | −82% |
+| Short only after a gap-down open | 103 | $2,860 (−71%) | −82% |
+| Skip the 28-day listing ramp | 211 | $8,448 (−16%) | −91% |
+
+The gap-up fade is the one filter that matches the structural story (APLX tended to gap up overnight
+and is the leg this design already sits out). It improved the point estimate and still had an 82%
+drawdown at full size. The SMA-downtrend filter **did not** save it. Other splits of 239 days of one
+ticker are easy to overfit and should not be treated as a found edge.
+
+### What actually makes it safer (and what does not "win more")
+
+**Safer and "win more" fight each other.** The 1-month and 2-month jackpots came from 100% notional
+in a crash. That is the opposite of safer.
+
+Position size on *every* day, same 239 sessions, no other filter:
+
+| Notional each day | $10k becomes | Total return | Max drawdown |
+|---|---:|---:|---:|
+| 100% (original) | $3,570 | −64.30% | −91.36% |
+| 50% | $9,129 | −8.71% | −62.11% |
+| **25%** | **$10,563** | **+5.63%** | **−34.63%** |
+| 10% | $10,466 | +4.66% | −14.44% |
+
+The only change that turned the lifetime path from a wipeout into a small gain with a survivable
+drawdown was **using a fraction of capital, not all of it**. Win rate is unchanged (still ~51%).
+You do not win more days. You stop letting one +44% open-to-close rally against the short take most
+of the account.
+
+Gap-up fade at 25% notional ended at **$13,025 (+30%)** with a **−27%** drawdown on this sample.
+That is still one ticker, 11 months, no costs, and not a live edge.
+
+What does **not** make this safer:
+
+- Switching to "only short when the stock looks like it's going down." Already tested; still lost.
+- Holding overnight to "win more." Overnight-only was +890% in sample with a −58% drawdown and a
+  **+49%** gap. That is a different, larger risk, and it is the risk this strategy was designed to
+  avoid. One 2x ETF's launch year is not a reason to start holding it overnight.
+- Using a 2x single-stock ETF as the vehicle if the goal is safety. APLD itself is already violent;
+  APLX doubles the daily move and the left tail.
+- Stops inferred from daily bars. The model only sees open and close. A stop based on the high/low
+  would have been hit on days like 2026-07-30 (short 8.62, traded to 10.54) and is not something this
+  file can honestly optimize.
+
+Practical constraints that already cap how "refined" this can get on Fidelity: no on-open short,
+Rule 201 the morning after 84 of these 239 days, locates, PDT at $10k, and auction slippage. Those
+do not go away if the rule is prettier.
+
+**Not investment advice.** 239 sessions of one listing is enough to show that 100% notional is
+unsafe. It is not enough to claim a filtered, smaller-size version will keep working.
+
+---
+
 ## Assumptions
 
 This backtest assumes all of the following, none of which hold exactly in practice:
