@@ -1,20 +1,40 @@
-# APLX — Sell-the-Open / Cover-the-Close Backtest: 2-Month vs 1-Month
+# APLX — Sell-the-Open / Cover-the-Close Backtest: Full History vs 2-Month vs 1-Month
 
 ## Answers
 
-Two independent $10,000 starts, both ending at the last completed close (2026-08-20), shorting APLX
-at each regular-session open, covering at the close, and holding cash overnight:
+Three independent $10,000 starts, all ending at the last completed close (2026-08-20), shorting
+APLX at each regular-session open, covering at the close, and holding cash overnight:
 
-- **Started 2 months ago** — $10,000 on **2026-06-22** → **$27,671.89**, a **+176.72%** total return
-  over 43 trading days.
-- **Started 1 month ago** — $10,000 on **2026-07-21** → **$12,245.98**, a **+22.46%** total return
-  over 23 trading days.
+- **Longest possible window** (listing → last close), $10,000 on **2025-09-09** →
+  **$3,570.18**, a **−64.30%** total return over **239 trading days**.
+- **2 months**, $10,000 on **2026-06-22** → **$27,671.89**, **+176.72%** over 43 trading days.
+- **1 month**, $10,000 on **2026-07-21** → **$12,245.98**, **+22.46%** over 23 trading days.
 
-Both figures are before trading costs. At a crude 10 bps round-trip friction per day they become
-**$26,528.73 (+165.29%)** and **$11,968.39 (+19.68%)**.
+**The headline finding is that the strategy is a loser over its full history.** The two short
+windows that looked spectacular are a recent, favourable slice of a track record that otherwise
+destroyed nearly two-thirds of the capital and drew down 91.36% along the way. The lifetime run
+peaked at just **$10,735.06** — barely 7% above its starting stake, reached on 2025-11-21 — and
+bottomed at **$927.68** on 2026-05-21.
 
-The 1-month run is a **fresh $10,000 start**, not the tail of the 2-month equity curve. On
-2026-07-21 the 2-month run was already sitting on $22,596.71.
+All figures are before trading costs. At a crude 10 bps round-trip friction per day the lifetime
+result falls further, to **$2,802.97 (−71.97%)**.
+
+---
+
+## Why the longest window can't go back further
+
+APLX (Tradr 2X Long APLD Daily ETF) **did not exist before it listed**. Inception was 2025-09-08 and
+the first trade was **2025-09-09**, which Yahoo confirms via `firstTradeDate` = 2025-09-09 09:30 ET.
+Both Yahoo (`range=max`) and Nasdaq return exactly **239 daily bars, 2025-09-09 through 2026-08-20**,
+and they agree with each other on all of them.
+
+That 239-session span is the longest honest window. No pre-listing APLX price has been synthesised,
+and no 2x-APLD proxy has been substituted — a synthetic 2x series is a different product with
+different NAV mechanics, fees, and gap behaviour, and quoting it as "APLX history" would be fiction.
+
+Today is Friday 2026-08-21 and the US regular session has not opened, so there is no 2026-08-21 bar.
+**Listing day 2025-09-09 is included** in the lifetime window; see the caveat about first-day
+liquidity below.
 
 ---
 
@@ -23,219 +43,207 @@ The 1-month run is a **fresh $10,000 start**, not the tail of the 2-month equity
 | Item | Value |
 |---|---|
 | Ticker | APLX — Tradr 2X Long APLD Daily ETF (200% daily leverage on Applied Digital, NASDAQ: APLD) |
-| Listing | Cboe US (BTS), first trade ~2025-09-09 |
-| Window A | 2026-06-22 → 2026-08-20 (43 trading days) |
-| Window B | 2026-07-21 → 2026-08-20 (23 trading days) |
+| Listing | Cboe US (BTS), first trade 2025-09-09 |
+| Lifetime window | 2025-09-09 → 2026-08-20 (239 trading days) |
+| 2-month window | 2026-06-22 → 2026-08-20 (43 trading days) |
+| 1-month window | 2026-07-21 → 2026-08-20 (23 trading days) |
 | Starting capital | $10,000.00, independently, in each window |
 | Position | 100% of capital shorted at the open, fully covered at the close, cash overnight, compounded daily |
 | Daily return | `r = (Open − Close) / Open` |
 
-Two calendar months back from 2026-08-21 lands on Sunday 2026-06-21, so the first available session
-is 2026-06-22 — which is also where Yahoo's `range=2mo` series begins.
+### Data, verification, and the 3:1 split
 
-Today is Friday 2026-08-21 and the US regular session has not opened, so **no 2026-08-21 bar exists
-and none was used**. The last bar carries a Yahoo `regularMarketTime` of 2026-08-20 16:00:01 ET,
-confirming a completed session.
-
-### Data and verification
-
-- **Primary:** Yahoo Finance chart API, `interval=1d&range=2mo` (`yahoo-aplx-2mo.json`, 43 bars).
-- **Independent verification:** Nasdaq historical API (`nasdaq-aplx-historical.json`, 57 bars
-  covering 2026-06-01 onward), fetched separately.
-- **All 43 days of the 2-month window were cross-checked on both open and close, with 0
-  mismatches.** This covers every day of both windows.
-- Yahoo's `adjclose` equals `close` on every one of the 43 bars, so there is no split or dividend
-  adjustment and the raw prints are the correct ones to trade against.
+- **Primary:** Yahoo Finance chart API, `interval=1d&range=max` (`yahoo-aplx-max.json`, 239 bars).
+- **Independent verification:** Nasdaq historical API (`nasdaq-aplx-max.json`, 239 rows).
+- **All 239 lifetime days were cross-checked on both open and close.** 233 matched to the last
+  decimal; the other 6 differ by at most 8.0 × 10⁻⁶ relative (e.g. Yahoo 12.4310 vs Nasdaq 12.4309),
+  which is rounding of the split adjustment described below, not a disagreement about price.
+  **0 genuine mismatches.**
+- Yahoo's `adjclose` equals `close` on every bar, so there is no dividend adjustment layered on top.
 - No bar had a null or zero open/close, so nothing was skipped.
+- **Regression guard:** the `max` series was compared bar-for-bar against the earlier `2mo` snapshot
+  used for the previous report — 43 overlapping bars, **0 differences** — and the script asserts
+  that the 2-month and 1-month endings still come out to $27,671.89 and $12,245.98. Both hold.
 
-Data: [`aplx-daily-ohlc.csv`](./aplx-daily-ohlc.csv) — all 43 in-window bars, with both equity
-curves side by side (`capital_1mo` is blank before 2026-07-21).
-Script: [`simulate_aplx_open_short.py`](./simulate_aplx_open_short.py) — runs both windows in one
+**Both sources report a series adjusted for a 3:1 forward split effective 2026-03-10**, so every bar
+before that date is the raw print divided by 3. I verified this rather than assuming it: pre-split
+prices become exact cents when multiplied by 3 (2025-09-09's open of 9.2567 is the raw $27.77 ÷ 3;
+the 2025-10-16 intraday high of 60.00 is a raw $180.00), the pattern stops cleanly at 2026-03-10, and
+the split boundary shows a perfectly ordinary −0.24% overnight gap rather than an artificial jump.
+
+This does not affect the strategy. `r = (Open − Close) / Open` is scale-invariant: dividing both legs
+of the same day by 3 leaves the daily return identical, so the equity curve is the same whether you
+use adjusted or raw prints. Split-adjusted prices are also the correct basis for buy-and-hold across
+the split. All prices quoted in this report are the adjusted ones.
+
+Data: [`aplx-daily-ohlc.csv`](./aplx-daily-ohlc.csv) — all 239 lifetime bars with `capital_lifetime`,
+`capital_2mo` (blank before 2026-06-22), and `capital_1mo` (blank before 2026-07-21).
+Script: [`simulate_aplx_open_short.py`](./simulate_aplx_open_short.py) — all three windows in one
 invocation, stdlib only, `--refetch` to re-download both sources.
 
 ---
 
 ## Side-by-side comparison
 
-Each window starts independently at $10,000.
+Each window starts independently at $10,000; none is chained to another.
 
-| Metric | 2-month | 1-month |
-|---|---:|---:|
-| Window | 2026-06-22 → 2026-08-20 | 2026-07-21 → 2026-08-20 |
-| Trading days | 43 | 23 |
-| **Ending capital (0 bps)** | **$27,671.89** | **$12,245.98** |
-| **Total return (0 bps)** | **+176.72%** | **+22.46%** |
-| Ending capital (10 bps/day) | $26,528.73 | $11,968.39 |
-| Total return (10 bps/day) | +165.29% | +19.68% |
-| Buy and hold (first open → last close) | $3,129.54 (−68.70%) | $8,807.50 (−11.93%) |
-| Long open→close, compounded | $2,433.69 (−75.66%) | $6,347.07 (−36.53%) |
-| Overnight only (close → next open) | $12,859.25 (+28.59%) | $13,876.47 (+38.76%) |
-| Win rate | 28/43 (65.1%) | 13/23 (56.5%) |
-| Best day | 2026-07-29, +25.54% | 2026-07-29, +25.54% |
-| Worst day | 2026-08-03, −18.41% | 2026-08-03, −18.41% |
-| Max drawdown | −29.53% | −29.53% |
+| Metric | Lifetime | 2-month | 1-month |
+|---|---:|---:|---:|
+| Window | 2025-09-09 → 2026-08-20 | 2026-06-22 → 2026-08-20 | 2026-07-21 → 2026-08-20 |
+| Trading days | 239 | 43 | 23 |
+| **Ending capital (0 bps)** | **$3,570.18** | **$27,671.89** | **$12,245.98** |
+| **Total return (0 bps)** | **−64.30%** | **+176.72%** | **+22.46%** |
+| Ending capital (10 bps/day) | $2,802.97 | $26,528.73 | $11,968.39 |
+| Total return (10 bps/day) | −71.97% | +165.29% | +19.68% |
+| Peak capital | $10,735.06 | $31,335.42 | $13,867.25 |
+| Buy and hold | $11,170.29 (+11.70%) | $3,129.54 (−68.70%) | $8,807.50 (−11.93%) |
+| Long open→close | $1,128.60 (−88.71%) | $2,433.69 (−75.66%) | $6,347.07 (−36.53%) |
+| Overnight only | $98,974.60 (+889.75%) | $12,859.25 (+28.59%) | $13,876.47 (+38.76%) |
+| Win rate | 121/239 (50.6%) | 28/43 (65.1%) | 13/23 (56.5%) |
+| Best day | 2025-12-15, +36.05% | 2026-07-29, +25.54% | 2026-07-29, +25.54% |
+| Worst day | 2025-09-22, −44.56% | 2026-08-03, −18.41% | 2026-08-03, −18.41% |
+| Max drawdown | **−91.36%** | −29.53% | −29.53% |
+| Rule 201 trigger days | 84/239 (35.1%) | 18/43 (41.9%) | 6/23 (26.1%) |
 
-Two things in that table are worth pausing on.
+The lifetime win rate of **50.6%** is the tell. Over 239 sessions the strategy is a coin flip, and a
+coin flip compounded at this volatility loses badly.
 
-**The best day, worst day and max drawdown are identical across both windows.** That is not a bug.
-Both windows end on the same date and share their entire second half, and the most extreme days
-(+25.54% on 07-29, −18.41% on 08-03) and the deepest drawdown episode (07-29 peak → 08-04 trough)
-all fall inside the shared 1-month segment. Percentage drawdown is scale-invariant, so the same
-episode reads as −29.53% whether capital was $31,335.42 (2-month path) or $13,867.25 (1-month path)
-at the peak.
+### Lifetime cost sensitivity
 
-**The win rate is the real difference:** 65.1% over two months versus 56.5% over one. The extra 20
-days at the front were far more favourable to a short, which is exactly what drives the gap in
-returns.
-
-### Full cost sensitivity
-
-| Friction | 2-month | 1-month |
-|---|---:|---:|
-| 0 bps/day | $27,671.89 (+176.72%) | $12,245.98 (+22.46%) |
-| 5 bps/day | $27,094.43 (+170.94%) | $12,106.43 (+21.06%) |
-| 10 bps/day | $26,528.73 (+165.29%) | $11,968.39 (+19.68%) |
-| 20 bps/day | $25,431.74 (+154.32%) | $11,696.82 (+16.97%) |
+| Friction | Lifetime | 2-month | 1-month |
+|---|---:|---:|---:|
+| 0 bps/day | $3,570.18 (−64.30%) | $27,671.89 (+176.72%) | $12,245.98 (+22.46%) |
+| 5 bps/day | $3,163.50 (−68.37%) | $27,094.43 (+170.94%) | $12,106.43 (+21.06%) |
+| 10 bps/day | $2,802.97 (−71.97%) | $26,528.73 (+165.29%) | $11,968.39 (+19.68%) |
+| 20 bps/day | $2,200.08 (−78.00%) | $25,431.74 (+154.32%) | $11,696.82 (+16.97%) |
 
 ---
 
-## Why the two results differ
+## Lifetime equity curve highlights
 
-The 2-month path decomposes cleanly into the 20 days before the 1-month window and the 23 days
-inside it:
+| Point | Value |
+|---|---|
+| Start | $10,000.00 before the 2025-09-09 open |
+| **Peak** | **$10,735.06** on 2025-11-21 |
+| **Trough** | **$927.68** on 2026-05-21 |
+| End | **$3,570.18** on 2026-08-20 |
+| **Max drawdown** | **−91.36%** ($10,735.06 on 2025-11-21 → $927.68 on 2026-05-21) |
+| Best day | 2025-12-15, **+36.05%** (opened 24.8333, closed 15.8800) |
+| Worst day | 2025-09-22, **−44.56%** (opened 16.5733, closed 23.9587) |
+| Win rate | 121 wins, 117 losses, 1 flat, out of 239 |
 
-| Leg | Dates | Days | $10k becomes | Return | Growth factor |
-|---|---|---:|---:|---:|---:|
-| **A** | 2026-06-22 → 2026-07-20 | 20 | $22,596.71 | +125.97% | 2.259671 |
-| **B** | 2026-07-21 → 2026-08-20 | 23 | $12,245.98 | +22.46% | 1.224598 |
-| **A × B** | 2026-06-22 → 2026-08-20 | 43 | **$27,671.89** | **+176.72%** | **2.767189** |
+The peak is the damning detail: across 239 sessions this strategy's **best moment was 7.35% above
+where it started**, and it closed at or above its $10,000 starting stake on **only 2 of 239
+sessions** — 2025-11-20 and 2025-11-21. It fell below $10,000 on day one and, apart from that
+two-day window, never got back.
 
-2.259671 × 1.224598 = 2.767189 exactly, so the 2-month result *is* the 1-month result multiplied by
-what happened in June and early July. Leg B is literally the 1-month run. Had Leg A been flat, the
-2-month window would have ended at $12,245.98 — the 1-month number.
+### Tail risk of a 100% notional short
 
-**In one sentence:** the 2-month window returned nearly eight times as much because its first 20
-days caught APLX in the steepest part of its collapse, when opens fell from $33.04 to $11.74 and the
-short won 75% of days, whereas the 1-month window began after that decline had already happened and
-traded a choppy, directionless range.
-
-Leg A detail:
-
-| Leg A metric | Value |
+| Lifetime | Count |
 |---|---:|
-| Win rate | 15/20 (75.0%) — vs 13/23 (56.5%) in Leg B |
-| Buy and hold | $3,286.92 (−67.13%), open 33.04 → close 10.86 |
-| Long open→close | $3,834.35 (−61.66%) |
-| At 10 bps/day | $22,165.66 (+121.66%) |
-| Max drawdown | −13.40% |
+| Days losing ≥10% | 38 of 239 |
+| Days losing ≥20% | 12 of 239 |
+| Days gaining ≥10% | 48 of 239 |
 
-Leg A was a one-directional collapse: APLX lost 67.13% of its value in 20 sessions, and crucially it
-did so *during the day*, which is precisely what this strategy monetises. Leg B was a chop — APLX
-opened Leg B at $11.74 and closed the window at $10.34, down only 11.93% overall, with violent
-two-sided swings in between (three separate days of ±18% or worse).
-
-The honest reading is that this strategy's headline 2-month number is a **trend artifact**. It made
-most of its money shorting a leveraged ETF that was in freefall. That is not evidence of a
-persistent open-to-close edge; it is evidence that shorting into a crash works while the crash lasts.
-The 1-month window, which excludes the crash, is the more sober sample — and it returned +22.46%
-with a −29.53% interior drawdown, on 23 observations.
+The worst day, **−44.56% on 2025-09-22**, required a **+80.38%** gain just to return to even. That is
+the arithmetic that kills this strategy: a full-notional short in a 2x leveraged single-stock ETF has
+unbounded loss potential, and APLX rose 44.56% between an open and a close on a day barely two weeks
+after listing. A single +100% open-to-close day would have wiped the account out entirely. None
+occurred, but nothing about the design prevents one.
 
 ---
 
-## Day-by-day, 2-month path
+## Lifetime path by calendar month
 
-`cap 2mo` is the equity curve from $10,000 on 2026-06-22. `cap 1mo` is a separate $10,000 that only
-starts on 2026-07-21.
+A single $10,000 started on 2025-09-09. `APLX open→close` is the month's first open and last close.
 
-| Date | Open | Close | Intraday % | Strategy % | cap 2mo | cap 1mo |
-|---|---:|---:|---:|---:|---:|---:|
-| 2026-06-22 | 33.040 | 30.670 | −7.17% | +7.17% | $10,717.31 | — |
-| 2026-06-23 | 27.010 | 30.630 | +13.40% | −13.40% | $9,280.93 | — |
-| 2026-06-24 | 30.450 | 26.160 | −14.09% | +14.09% | $10,588.49 | — |
-| 2026-06-25 | 28.300 | 24.860 | −12.16% | +12.16% | $11,875.57 | — |
-| 2026-06-26 | 23.210 | 22.860 | −1.51% | +1.51% | $12,054.65 | — |
-| 2026-06-29 | 23.680 | 21.170 | −10.60% | +10.60% | $13,332.40 | — |
-| 2026-06-30 | 21.000 | 20.660 | −1.62% | +1.62% | $13,548.26 | — |
-| 2026-07-01 | 19.110 | 18.560 | −2.88% | +2.88% | $13,938.19 | — |
-| 2026-07-02 | 18.570 | 16.030 | −13.68% | +13.68% | $15,844.65 | — |
-| 2026-07-06 | 17.330 | 16.320 | −5.83% | +5.83% | $16,768.09 | — |
-| 2026-07-07 | 15.140 | 13.700 | −9.51% | +9.51% | $18,362.94 | — |
-| 2026-07-08 | 13.360 | 14.270 | +6.81% | −6.81% | $17,112.17 | — |
-| 2026-07-09 | 15.540 | 15.100 | −2.83% | +2.83% | $17,596.68 | — |
-| 2026-07-10 | 14.980 | 14.010 | −6.48% | +6.48% | $18,736.12 | — |
-| 2026-07-13 | 13.220 | 11.860 | −10.29% | +10.29% | $20,663.59 | — |
-| 2026-07-14 | 12.510 | 11.530 | −7.83% | +7.83% | $22,282.32 | — |
-| 2026-07-15 | 11.730 | 11.980 | +2.13% | −2.13% | $21,807.42 | — |
-| 2026-07-16 | 11.100 | 9.890 | −10.90% | +10.90% | $24,184.63 | — |
-| 2026-07-17 | 9.090 | 9.340 | +2.75% | −2.75% | $23,519.48 | — |
-| 2026-07-20 | 10.450 | 10.860 | +3.92% | −3.92% | $22,596.71 | — |
-| ***— 1-month run starts here, fresh $10,000 —*** | | | | | | |
-| 2026-07-21 | 11.740 | 12.610 | +7.41% | −7.41% | $20,922.16 | $9,258.94 |
-| 2026-07-22 | 12.000 | 12.570 | +4.75% | −4.75% | $19,928.36 | $8,819.14 |
-| 2026-07-23 | 11.920 | 12.430 | +4.28% | −4.28% | $19,075.72 | $8,441.81 |
-| 2026-07-24 | 12.000 | 10.175 | −15.21% | +15.21% | $21,976.82 | $9,725.67 |
-| 2026-07-27 | 10.950 | 9.570 | −12.60% | +12.60% | $24,746.50 | $10,951.38 |
-| 2026-07-28 | 9.815 | 9.730 | −0.87% | +0.87% | $24,960.81 | $11,046.22 |
-| 2026-07-29 | 9.750 | 7.260 | −25.54% | **+25.54%** | $31,335.42 | $13,867.25 |
-| 2026-07-30 | 8.620 | 10.200 | +18.33% | −18.33% | $25,591.81 | $11,325.46 |
-| 2026-07-31 | 11.610 | 9.750 | −16.02% | +16.02% | $29,691.78 | $13,139.87 |
-| 2026-08-03 | 9.450 | 11.190 | +18.41% | **−18.41%** | $24,224.73 | $10,720.47 |
-| 2026-08-04 | 11.540 | 12.560 | +8.84% | −8.84% | $22,083.55 | $9,772.90 |
-| 2026-08-05 | 12.410 | 11.460 | −7.66% | +7.66% | $23,774.07 | $10,521.03 |
-| 2026-08-06 | 10.310 | 10.670 | +3.49% | −3.49% | $22,943.93 | $10,153.66 |
-| 2026-08-07 | 11.260 | 10.925 | −2.98% | +2.98% | $23,626.55 | $10,455.75 |
-| 2026-08-10 | 10.990 | 10.800 | −1.73% | +1.73% | $24,035.01 | $10,636.51 |
-| 2026-08-11 | 11.410 | 11.180 | −2.02% | +2.02% | $24,519.51 | $10,850.92 |
-| 2026-08-12 | 13.200 | 12.280 | −6.97% | +6.97% | $26,228.44 | $11,607.20 |
-| 2026-08-13 | 12.290 | 11.890 | −3.25% | +3.25% | $27,082.09 | $11,984.97 |
-| 2026-08-14 | 11.910 | 12.350 | +3.69% | −3.69% | $26,081.58 | $11,542.20 |
-| 2026-08-17 | 12.330 | 12.330 | 0.00% | 0.00% | $26,081.58 | $11,542.20 |
-| 2026-08-18 | 11.580 | 10.250 | −11.49% | +11.49% | $29,077.13 | $12,867.86 |
-| 2026-08-19 | 10.170 | 10.050 | −1.18% | +1.18% | $29,420.22 | $13,019.69 |
-| 2026-08-20 | 9.760 | 10.340 | +5.94% | −5.94% | **$27,671.89** | **$12,245.98** |
+| Month | Days | Strategy return | Capital at month end | APLX open → close |
+|---|---:|---:|---:|---:|
+| 2025-09 | 16 | −56.96% | $4,304.11 | 9.26 → 20.65 |
+| 2025-10 | 23 | +30.34% | $5,609.87 | 20.47 → 42.92 |
+| 2025-11 | 19 | +15.96% | $6,505.46 | 45.00 → 23.90 |
+| 2025-12 | 22 | +15.36% | $7,504.40 | 21.71 → 16.95 |
+| 2026-01 | 20 | −44.29% | $4,180.96 | 18.00 → 29.03 |
+| 2026-02 | 19 | −22.90% | $3,223.35 | 27.91 → 16.30 |
+| 2026-03 | 22 | −10.36% | $2,889.30 | 15.00 → 10.93 |
+| 2026-04 | 21 | −31.08% | $1,991.26 | 11.53 → 20.94 |
+| 2026-05 | 20 | −47.88% | $1,037.86 | 20.78 → 35.30 |
+| 2026-06 | 21 | +68.42% | $1,747.97 | 34.73 → 20.66 |
+| 2026-07 | 22 | +119.16% | $3,830.78 | 19.11 → 9.75 |
+| 2026-08 | 14 | −6.80% | $3,570.18 | 9.45 → 10.34 |
 
-The 2-month curve peaked at **$31,335.42** on 2026-07-29 and gave back to **$22,083.55** by
-2026-08-04 — the −29.53% drawdown, the same three-session episode that hit the 1-month curve.
+Five winning months out of twelve. The two enormous ones — July and June 2026, +119.16% and +68.42%
+— are precisely the months the 2-month and 1-month windows are made of. **Excluding those two
+months, $10,000 would have ended at $967.26**, down 90.3%. The entire recent run of good results is
+two months out of twelve.
 
 ---
 
-## The intraday / overnight split
+## Why lifetime looks nothing like the last 1–2 months
 
-The decomposition is the most interesting structural finding, and it holds in both windows.
+**In one sentence:** the recent windows caught APLX in a sustained intraday downtrend, while the full
+history is dominated by the September–October 2025 launch ramp — when APLX rocketed from a $9.26
+listing open to a $60.00 intraday high on 2025-10-16 (a raw, pre-split $180.00) and shorting every
+open lost 57.74% in 28 sessions — plus the relentless volatility drag of compounding a full-notional
+short through a security whose average absolute intraday move is 8.71%.
+
+Splitting the lifetime at the 2025-10-16 top:
+
+| Segment | Days | Strategy: $10k → | Win rate | APLX buy-and-hold |
+|---|---:|---:|---:|---:|
+| Ramp, 2025-09-09 → 2025-10-16 | 28 | $4,225.97 (−57.74%) | 9/28 | +440.26% |
+| Bust, 2025-10-17 → 2026-08-20 | 211 | $8,448.19 (−15.52%) | 112/211 | −77.51% |
+
+Two things stand out.
+
+**The ramp was lethal.** APLX gained 440% in 28 sessions and the short won only 9 of them, losing
+more than half the stake before the fund was six weeks old. That alone caps everything that follows.
+
+**The bust still lost money.** This is the more important and less intuitive result. Over the
+following 211 sessions APLX fell 77.51% — exactly the environment this strategy is supposed to
+harvest — and shorting every open *still* lost 15.52%. Volatility drag is why. Compounding a
+100%-notional position through daily swings averaging 8.71% in absolute terms bleeds capital
+regardless of direction, because a 44.56% loss needs an 80.38% gain to undo.
+
+The clinching evidence is that **both directions lost over the lifetime**: long open→close finished
+at −88.71% and short open→close at −64.30%. These are not mirror images — they are two sides of the
+same drag, and both are negative. Anyone reading the 2-month +176.72% as an edge should note that
+the identical rule applied from listing day turned $10,000 into $3,570.18.
+
+### Where APLX's return actually lived
 
 | Window | Buy and hold | = Long open→close | × Overnight only |
 |---|---:|---:|---:|
+| Lifetime | +11.70% | −88.71% | +889.75% |
 | 2-month | −68.70% | −75.66% | +28.59% |
 | 1-month | −11.93% | −36.53% | +38.76% |
 
-In both windows APLX bled during regular trading hours and recovered part of it overnight. Over the
-1-month window the effect is stark: buy-and-hold's modest −11.93% hides a −36.53% intraday loss
-against a +38.76% overnight gain (0.6347 × 1.3876 ≈ 0.8807). The strategy's return comes entirely
-from capturing one side of that split.
+Over the full life, a listing-day buyer who simply held is **up 11.70%** (9.2567 open → 10.34 close)
+despite the fund having round-tripped from $9 to $60 and back. But that entire return, and much more,
+was earned **overnight**: holding only close-to-open compounded to +889.75%, while holding only
+open-to-close lost 88.71%. The two multiply back to buy-and-hold (0.11286 × 9.89746 ≈ 1.11703).
 
-Whether this open-to-close drag is a durable structural feature of a 2x daily-reset leveraged
-single-stock ETF or an artifact of two specific months cannot be settled with 43 observations, and
-this backtest does not attempt to.
+This is a real and persistent structural feature across all three windows — APLX bleeds during
+regular hours and recovers overnight. It is also the reason this strategy *should* work in theory.
+That it loses anyway over 239 sessions is a statement about compounding and position sizing, not
+about the direction of the drift. A smaller, fixed-fraction short would have monetised the same drift
+without the ruinous variance; the 100%-notional design specified here does not.
 
 ### Overnight gaps
 
-Holding cash overnight is a deliberate design choice. Gap profile in each window:
+| Gap metric | Lifetime (238) | 2-month (42) | 1-month (22) |
+|---|---:|---:|---:|
+| Mean absolute gap | 5.39% | 5.45% | 5.17% |
+| Median absolute gap | 4.32% | 5.33% | 3.29% |
+| Gaps > 5% absolute | 107 of 238 | 22 of 42 | 9 of 22 |
+| Largest up gap | +49.21% (2025-10-10) | +18.73% (2026-07-30) | +18.73% (2026-07-30) |
+| Largest down gap | −14.63% (2026-02-18) | −11.93% (2026-06-23) | −10.03% (2026-08-06) |
+| Mean absolute intraday move | 8.71% | 7.65% | 7.94% |
 
-| Gap metric | 2-month (42 transitions) | 1-month (22 transitions) |
-|---|---:|---:|
-| Mean absolute gap | 5.45% | 5.17% |
-| Median absolute gap | 5.33% | 3.29% |
-| Gaps > 5% absolute | 22 of 42 | 9 of 22 |
-| Largest up gap | +18.73% (2026-07-30) | +18.73% (2026-07-30) |
-| Largest down gap | −11.93% (2026-06-23) | −10.03% (2026-08-06) |
-| Mean absolute intraday move | 7.65% | 7.94% |
-
-A 2x leveraged single-stock ETF on a volatile name gaps hard and often — more than half the
-overnight transitions in the 2-month window exceeded 5%, and those gaps were net positive in both
-windows. A short carrying overnight would have been repeatedly hit by exactly the moves this design
-sidesteps. The flip side is that the same discipline forfeits the gains in any period where APLX
-gaps down persistently. The strategy is not "avoiding risk," it is choosing to hold only intraday
-risk and to be flat for the other ~17.5 hours of each day.
+Sitting out overnight is deliberate, and over the lifetime it was clearly the right side to avoid
+being short: 107 of 238 overnight transitions moved more than 5%, including a **+49.21% gap on
+2025-10-10** that would have destroyed an overnight short outright. The strategy correctly dodges
+that risk — and still loses, because the intraday leg it does hold is nearly as violent.
 
 ---
 
@@ -251,49 +259,52 @@ This backtest assumes all of the following, none of which hold exactly in practi
 - Taxes ignored entirely
 - Fills are always available in full size at the print
 
-It is a backtest of a tactical short-the-open / cover-the-close idea. **It is not investment
-advice.** Forty-three sessions — of which twenty are a single directional collapse — is far too
-short a sample to establish that any edge exists.
+It is a backtest of a tactical short-the-open / cover-the-close idea. **It is not investment advice.**
 
 ## Why real results would be worse
 
-1. **Execution against auction prints is the biggest fiction.** The model fills the entire position
-   at the official open and the official close. In reality you either participate in the opening and
-   closing auctions — where a meaningful market-on-open or market-on-close order in a thin ETF moves
-   the print against you — or you cross the spread near those times and get a worse level. Every
-   basis point of that comes straight off the top, 43 times over in the longer window.
+1. **Listing-day and early liquidity are unreliable.** 2025-09-09 is included in the lifetime window,
+   and it traded just 168,300 shares — against a lifetime range of 69,600 to 4,428,800. A brand-new
+   ETF's first opening auction is thin and its early spreads are wide, so the first few days' open
+   and close prints are the least trustworthy in the series and the least likely to be executable in
+   size. The lifetime result depends on them.
 
-2. **Spreads on APLX are wide.** Daily volume ran roughly 0.7M–2.9M shares on a sub-$35 and later
-   sub-$15 ETF. Quoted spreads on leveraged single-stock ETFs are routinely several cents, which on
-   a $10 instrument is tens of basis points per round trip. The 10 and 20 bps sensitivity cases are
-   plausible, not conservative.
+2. **Execution against auction prints is the biggest fiction.** The model fills the entire position
+   at the official open and the official close. In reality you either participate in the auctions —
+   where a meaningful market-on-open or market-on-close order in a thin ETF moves the print against
+   you — or you cross the spread near those times and get a worse level. Over 239 sessions that is
+   478 executions, and every basis point compounds against you.
 
-3. **Borrow and locates.** A day-trade short that is flat at the close typically avoids the
-   overnight borrow fee, since stock-loan charges are generally assessed on settled overnight short
-   balances — so this specific design does dodge much of the carry cost. But you still need an
-   available locate every single morning, and a leveraged single-stock ETF collapsing 67% in twenty
-   sessions is exactly the security that goes hard-to-borrow or unavailable without warning. One
-   morning without a locate breaks the compounding chain, and brokers may charge locate fees whether
-   or not the position is held overnight.
+3. **Spreads on APLX are wide.** Quoted spreads on leveraged single-stock ETFs are routinely several
+   cents, which on a $10–$50 instrument is tens of basis points per round trip. The 10 and 20 bps
+   sensitivity cases are plausible, not conservative — and they make the lifetime loss worse, not
+   better (−71.97% and −78.00%).
 
-4. **Short-sale circuit breakers, and they bind hard here.** After a security falls 10% below its
+4. **Borrow and locates.** A day-trade short that is flat at the close typically avoids the overnight
+   borrow fee, since stock-loan charges are generally assessed on settled overnight short balances —
+   so this design does dodge much of the carry cost. But you still need an available locate every
+   single morning across 239 mornings, and a leveraged single-stock ETF that gains 440% in its first
+   28 sessions is exactly the security that goes hard-to-borrow or unavailable without warning. One
+   morning without a locate breaks the chain, and brokers may charge locate fees regardless.
+
+5. **Short-sale circuit breakers, and they bind constantly.** After a security falls 10% below its
    prior close, Rule 201 restricts short sales to prices above the national best bid for the rest of
-   that day and all of the next. **APLX traded more than 10% below its prior close on 18 of the 43
-   days in the 2-month window** (6 of 23 in the 1-month window), with the worst at −27.75% on
-   2026-07-29. During Leg A the trigger fired on 12 of 20 days, so for most of the crash — the
-   period generating most of the profit — an at-the-open short could not simply hit the bid. It
-   would have to rest above it and might not fill at all. This is the single largest reason the
-   2-month number is unachievable as stated.
+   that day and all of the next. **APLX traded more than 10% below its prior close on 84 of the 239
+   lifetime days — 35.1% of all sessions** (18 of 43 in the 2-month window, 6 of 23 in the 1-month).
+   On the mornings following those days an at-the-open short could not simply hit the bid; it would
+   have to rest above it and might not fill at all. Any window whose profit is concentrated in
+   post-crash mornings — which is exactly what the 2-month result is — is the least achievable.
 
-5. **Margin, buying power, and PDT.** Forty-three consecutive day trades on a margin account require
+6. **Margin, buying power, and PDT.** 239 consecutive day trades on a margin account require
    pattern-day-trader status and a $25,000 minimum equity balance — more than the $10,000 the
-   simulation starts with. At $10,000 of starting capital neither backtest is executable as written
-   in a US margin account.
+   simulation starts with. None of these three backtests is executable as written in a US margin
+   account at $10,000 of capital. Worse, the lifetime equity curve falls to $927.68, far below any
+   margin minimum, so the account would have been closed out long before the recovery.
 
-6. **Path risk within the day.** The model only sees the open and close. The intraday highs show
-   what the position actually endured: on 2026-07-30 the short was opened at 8.62 and the stock
-   traded to 10.535 before closing at 10.20. A real short carrying that mark faces margin calls and
-   the pressure to cover at the worst moment, neither of which a two-price-per-day model represents.
+7. **Path risk within the day, and genuine ruin risk.** The model only sees the open and close. A
+   full-notional short has unbounded downside: on 2025-09-22 APLX rose 44.56% from open to close, and
+   the intraday high was higher still. A real short carrying that mark faces margin calls and forced
+   covering at the worst possible moment, which a two-price-per-day model cannot represent.
 
 ---
 
@@ -303,36 +314,44 @@ short a sample to establish that any edge exists.
 $ cd /workspace/aplx-analysis
 $ python3 simulate_aplx_open_short.py
 ...
-Cross-check    : 43/43 days verified vs Nasdaq, 0 mismatch(es)
-$10,000 on 2026-06-22 (2-month) -> $27,671.89   (176.72%)
-$10,000 on 2026-07-21 (1-month) -> $12,245.98   (22.46%)
+Cross-check    : 239/239 lifetime days checked vs Nasdaq | 233 exact, 239 within 0.0001 tolerance, 0 genuine mismatch(es)
+Regression     : max series vs prior 2mo snapshot -> 43 overlapping bars, 0 difference(s)
+Prior result   : 2-month ending $27,671.89 (expected $27,671.89) [OK]
+Prior result   : 1-month ending $12,245.98 (expected $12,245.98) [OK]
+...
+$10,000 on 2025-09-09 (lifetime, 239 days) -> $3,570.18   (-64.30%)
+$10,000 on 2026-06-22 (2-month, 43 days)  -> $27,671.89   (176.72%)
+$10,000 on 2026-07-21 (1-month, 23 days)  -> $12,245.98   (22.46%)
 ```
 
-Both ending values are recomputable from the CSV alone, without the script's internals:
+All three ending values are recomputable from the CSV alone, without the script's internals:
 
 ```python
 import csv
 from decimal import Decimal
 
-cap2 = cap1 = Decimal("10000")
+capL = cap2 = cap1 = Decimal("10000")
 for r in csv.DictReader(open("aplx-daily-ohlc.csv")):
     o, c = Decimal(r["open"]), Decimal(r["close"])
     ret = (o - c) / o
-    cap2 *= 1 + ret                      # 2-month: every row
+    capL *= 1 + ret                          # lifetime: every row
+    if r["date"] >= "2026-06-22":
+        cap2 *= 1 + ret                      # fresh $10k from 2026-06-22
     if r["date"] >= "2026-07-21":
-        cap1 *= 1 + ret                  # 1-month: fresh $10k from 2026-07-21
-print(round(cap2, 2), round(cap1, 2))    # -> 27671.89 12245.98
+        cap1 *= 1 + ret                      # fresh $10k from 2026-07-21
+print(round(capL, 2), round(cap2, 2), round(cap1, 2))
+# -> 3570.18 27671.89 12245.98
 ```
 
 Money is carried in `Decimal` throughout and rounded to the cent only for display, so the compounded
-chain does not accumulate float error. Prices are taken at four decimal places to strip Yahoo's
-float32 representation noise while preserving genuine sub-penny auction prints such as the 10.175
-close on 2026-07-24.
+chain does not accumulate float error over 239 steps. Prices are taken at four decimal places to
+strip Yahoo's float32 representation noise while preserving both genuine sub-penny auction prints
+(the 10.175 close on 2026-07-24) and the ÷3 split-adjusted values (9.2567 on listing day).
 
 Files in this directory:
 
-- `simulate_aplx_open_short.py` — both windows in one run, no third-party dependencies
-- `aplx-daily-ohlc.csv` — all 43 in-window bars, per-day returns, and both equity curves
-- `yahoo-aplx-2mo.json` — primary source snapshot
-- `nasdaq-aplx-historical.json` — independent verification source snapshot
+- `simulate_aplx_open_short.py` — all three windows in one run, no third-party dependencies
+- `aplx-daily-ohlc.csv` — all 239 lifetime bars, per-day returns, and all three equity curves
+- `yahoo-aplx-max.json` / `nasdaq-aplx-max.json` — lifetime source snapshots
+- `yahoo-aplx-2mo.json` / `nasdaq-aplx-historical.json` — earlier snapshots, kept as regression guard
 - `run-output.txt` — captured console output backing every number above
