@@ -1,0 +1,204 @@
+Primary source : yahoo-aplx-max.json (Yahoo Finance chart API, 1d/max)
+Verify source  : nasdaq-aplx-max.json (Nasdaq historical API)
+Bars loaded    : Yahoo 239, Nasdaq 239
+Yahoo span     : 2025-09-09 .. 2026-08-20
+adjclose == close on every Yahoo bar: True (=> no dividend adjustment on top of the price series)
+Split note     : 3:1 forward split effective 2026-03-10; both sources report pre-split bars divided by 3.
+                 Strategy returns are unaffected (r = (O-C)/O is scale-invariant).
+Split evidence :
+  pre-split bars (125, 2025-09-09..2026-03-09): opens are clean cents as-is 34.4% of the time, x3 98.4%
+  post-split bars (114, 2026-03-10..2026-08-20): as-is 99.1%, x3 99.1%
+  listing-day open 9.2567 adjusted = 27.77 raw on 2025-09-09
+  boundary gap 2026-03-09 close 15.3767 -> 2026-03-10 open 15.3400 = -0.24% (no artificial jump)
+Cross-check    : 239/239 lifetime days checked vs Nasdaq | 233 exact, 239 within 0.0001 tolerance, 0 genuine mismatch(es)
+                 6 bar(s) differ only in the last decimal of the /3 split adjustment:
+                   2025-09-11  Yahoo 12.3667/12.4310  Nasdaq 12.3667/12.4309  max rel diff 8.04e-6
+                   2025-09-12  Yahoo 13.2367/14.5457  Nasdaq 13.2367/14.5458  max rel diff 6.87e-6
+                   2025-09-24  Yahoo 24.9867/21.9250  Nasdaq 24.9867/21.9251  max rel diff 4.56e-6
+                   2025-10-10  Yahoo 49.3033/43.4800  Nasdaq 49.3033/43.4798  max rel diff 4.60e-6
+                   2025-10-15  Yahoo 50.9100/53.4310  Nasdaq 50.9100/53.4311  max rel diff 1.87e-6
+                   2025-11-21  Yahoo 15.0267/14.7940  Nasdaq 15.0267/14.7941  max rel diff 6.76e-6
+Regression     : max series vs prior 2mo snapshot -> 43 overlapping bars, 0 difference(s)
+Prior result   : 2-month ending $27,671.89 (expected $27,671.89) [OK]
+Prior result   : 1-month ending $12,245.98 (expected $12,245.98) [OK]
+Wrote CSV      : /workspace/aplx-analysis/aplx-daily-ohlc.csv (239 rows; capital_2mo blank before 2026-06-22, capital_1mo blank before 2026-07-21)
+
+====================================================================================================
+LIFETIME WINDOW  2025-09-09 .. 2026-08-20   (239 completed trading days)   fresh $10,000.00 start
+====================================================================================================
+Starting capital        : $10,000.00
+ENDING CAPITAL          : $3,570.18
+Total strategy return   : -64.30%
+Peak capital            : $10,735.06 on 2025-11-21 (7.35% above the starting stake)
+Trough capital          : $927.68 on 2026-05-21
+Win days                : 121/239 (50.6%)   flat days: 1
+Best day                : 2025-12-15 36.05%
+Worst day               : 2025-09-22 -44.56%
+Max drawdown            : 91.36% ($10,735.06 on 2025-11-21 -> $927.68 on 2026-05-21)
+
+Cost sensitivity (round-trip friction per day, on notional):
+    0 bps/day -> $        3,570.18   (-64.30%)
+    5 bps/day -> $        3,163.50   (-68.37%)
+   10 bps/day -> $        2,802.97   (-71.97%)
+   20 bps/day -> $        2,200.08   (-78.00%)
+
+Comparisons over the same window:
+  Buy & hold (first open 9.2567 -> last close 10.3400): $11,170.29  (11.70%)
+  Long open->close, compounded daily (inverse of strategy):        $1,128.60  (-88.71%)
+  Overnight only, close->next open (the leg this strategy avoids): $98,974.60  (889.75%)
+
+Overnight gap profile (the exposure this strategy sits out):
+  overnight transitions   : 238
+  mean abs gap            : 5.39%
+  median abs gap          : 4.32%
+  gaps > 5% abs           : 107 of 238
+  largest up gap          : 2025-10-10 49.21%
+  largest down gap        : 2026-02-18 -14.63%
+  mean abs intraday move  : 8.71%
+  Rule 201 trigger days   : 84 of 239 (35.1%, traded >10% below prior close)
+
+Tail risk of a 100%-notional short:
+  days losing >=10%       : 38 of 239
+  days losing >=20%       : 12 of 239
+  days gaining >=10%      : 48 of 239
+  worst day -44.56% on 2025-09-22 needed 80.38% just to get back to even
+
+====================================================================================================
+2-MONTH WINDOW  2026-06-22 .. 2026-08-20   (43 completed trading days)   fresh $10,000.00 start
+====================================================================================================
+Starting capital        : $10,000.00
+ENDING CAPITAL          : $27,671.89
+Total strategy return   : 176.72%
+Peak capital            : $31,335.42 on 2026-07-29 (213.35% above the starting stake)
+Trough capital          : $9,280.93 on 2026-06-23
+Win days                : 28/43 (65.1%)   flat days: 1
+Best day                : 2026-07-29 25.54%
+Worst day               : 2026-08-03 -18.41%
+Max drawdown            : 29.53% ($31,335.42 on 2026-07-29 -> $22,083.55 on 2026-08-04)
+
+Cost sensitivity (round-trip friction per day, on notional):
+    0 bps/day -> $       27,671.89   (176.72%)
+    5 bps/day -> $       27,094.43   (170.94%)
+   10 bps/day -> $       26,528.73   (165.29%)
+   20 bps/day -> $       25,431.74   (154.32%)
+
+Comparisons over the same window:
+  Buy & hold (first open 33.0400 -> last close 10.3400): $3,129.54  (-68.70%)
+  Long open->close, compounded daily (inverse of strategy):        $2,433.69  (-75.66%)
+  Overnight only, close->next open (the leg this strategy avoids): $12,859.25  (28.59%)
+
+Overnight gap profile (the exposure this strategy sits out):
+  overnight transitions   : 42
+  mean abs gap            : 5.45%
+  median abs gap          : 5.33%
+  gaps > 5% abs           : 22 of 42
+  largest up gap          : 2026-07-30 18.73%
+  largest down gap        : 2026-06-23 -11.93%
+  mean abs intraday move  : 7.65%
+  Rule 201 trigger days   : 18 of 43 (41.9%, traded >10% below prior close)
+
+Tail risk of a 100%-notional short:
+  days losing >=10%       : 3 of 43
+  days losing >=20%       : 0 of 43
+  days gaining >=10%      : 11 of 43
+  worst day -18.41% on 2026-08-03 needed 22.57% just to get back to even
+
+====================================================================================================
+1-MONTH WINDOW  2026-07-21 .. 2026-08-20   (23 completed trading days)   fresh $10,000.00 start
+====================================================================================================
+Starting capital        : $10,000.00
+ENDING CAPITAL          : $12,245.98
+Total strategy return   : 22.46%
+Peak capital            : $13,867.25 on 2026-07-29 (38.67% above the starting stake)
+Trough capital          : $8,441.81 on 2026-07-23
+Win days                : 13/23 (56.5%)   flat days: 1
+Best day                : 2026-07-29 25.54%
+Worst day               : 2026-08-03 -18.41%
+Max drawdown            : 29.53% ($13,867.25 on 2026-07-29 -> $9,772.90 on 2026-08-04)
+
+Cost sensitivity (round-trip friction per day, on notional):
+    0 bps/day -> $       12,245.98   (22.46%)
+    5 bps/day -> $       12,106.43   (21.06%)
+   10 bps/day -> $       11,968.39   (19.68%)
+   20 bps/day -> $       11,696.82   (16.97%)
+
+Comparisons over the same window:
+  Buy & hold (first open 11.7400 -> last close 10.3400): $8,807.50  (-11.93%)
+  Long open->close, compounded daily (inverse of strategy):        $6,347.07  (-36.53%)
+  Overnight only, close->next open (the leg this strategy avoids): $13,876.47  (38.76%)
+
+Overnight gap profile (the exposure this strategy sits out):
+  overnight transitions   : 22
+  mean abs gap            : 5.17%
+  median abs gap          : 3.29%
+  gaps > 5% abs           : 9 of 22
+  largest up gap          : 2026-07-30 18.73%
+  largest down gap        : 2026-08-06 -10.03%
+  mean abs intraday move  : 7.94%
+  Rule 201 trigger days   : 6 of 23 (26.1%, traded >10% below prior close)
+
+Tail risk of a 100%-notional short:
+  days losing >=10%       : 2 of 23
+  days losing >=20%       : 0 of 23
+  days gaining >=10%      : 5 of 23
+  worst day -18.41% on 2026-08-03 needed 22.57% just to get back to even
+
+====================================================================================================
+LIFETIME EQUITY CURVE BY CALENDAR MONTH (single $10,000 started 2025-09-09)
+====================================================================================================
+month       days    strategy ret    capital at month end          APLX open->close
+----------------------------------------------------------------------------------------------------
+2025-09       16         -56.96%               $4,304.11             9.26 -> 20.65
+2025-10       23          30.34%               $5,609.87            20.47 -> 42.92
+2025-11       19          15.96%               $6,505.46            45.00 -> 23.90
+2025-12       22          15.36%               $7,504.40            21.71 -> 16.95
+2026-01       20         -44.29%               $4,180.96            18.00 -> 29.03
+2026-02       19         -22.90%               $3,223.35            27.91 -> 16.30
+2026-03       22         -10.36%               $2,889.30            15.00 -> 10.93
+2026-04       21         -31.08%               $1,991.26            11.53 -> 20.94
+2026-05       20         -47.88%               $1,037.86            20.78 -> 35.30
+2026-06       21          68.42%               $1,747.97            34.73 -> 20.66
+2026-07       22         119.16%               $3,830.78             19.11 -> 9.75
+2026-08       14          -6.80%               $3,570.18             9.45 -> 10.34
+----------------------------------------------------------------------------------------------------
+Winning months: 5 of 12
+Sessions ending at or above the $10,000.00 starting stake: 2 of 239
+Excluding the two best months (2026-07, 2026-06), $10,000 would have ended at $967.26
+
+====================================================================================================
+SIDE-BY-SIDE (each window starts independently at $10,000)
+====================================================================================================
+metric                                            lifetime              2-month              1-month
+----------------------------------------------------------------------------------------------------
+window                              2025-09-09..2026-08-202026-06-22..2026-08-202026-07-21..2026-08-20
+trading days                                           239                   43                   23
+ENDING CAPITAL (0 bps)                           $3,570.18           $27,671.89           $12,245.98
+total return (0 bps)                               -64.30%              176.72%               22.46%
+ending capital (10 bps/day)                      $2,802.97           $26,528.73           $11,968.39
+total return (10 bps/day)                          -71.97%              165.29%               19.68%
+peak capital                                    $10,735.06           $31,335.42           $13,867.25
+buy & hold                             $11,170.29 (11.70%)  $3,129.54 (-68.70%)  $8,807.50 (-11.93%)
+long open->close                       $1,128.60 (-88.71%)  $2,433.69 (-75.66%)  $6,347.07 (-36.53%)
+overnight only                        $98,974.60 (889.75%)  $12,859.25 (28.59%)  $13,876.47 (38.76%)
+win rate                                   121/239 (50.6%)        28/43 (65.1%)        13/23 (56.5%)
+best day                                 2025-12-15 36.05%    2026-07-29 25.54%    2026-07-29 25.54%
+worst day                               2025-09-22 -44.56%   2026-08-03 -18.41%   2026-08-03 -18.41%
+max drawdown                                        91.36%               29.53%               29.53%
+Rule 201 trigger days                               84/239                18/43                 6/23
+
+====================================================================================================
+WHY LIFETIME LOOKS NOTHING LIKE THE LAST 1-2 MONTHS
+====================================================================================================
+APLX high-water : 60.0000 intraday on 2025-10-16 (raw, pre-split-adjustment: 180.0000)
+APLX low-water  : 7.0300 intraday on 2026-07-29
+First open      : 9.2567 on 2025-09-09 (listing day)
+Last close      : 10.3400 on 2026-08-20
+Buy & hold over the full life: $11,170.29 (11.70%)
+ramp   2025-09-09..2025-10-16 ( 28 days): strategy $10,000 -> $    4,225.97 (   -57.74%)   win 9/28   APLX buy&hold 440.26%
+bust   2025-10-17..2026-08-20 (211 days): strategy $10,000 -> $    8,448.19 (   -15.52%)   win 112/211   APLX buy&hold -77.51%
+
+====================================================================================================
+$10,000 on 2025-09-09 (lifetime, 239 days) -> $3,570.18   (-64.30%)
+$10,000 on 2026-06-22 (2-month, 43 days)  -> $27,671.89   (176.72%)
+$10,000 on 2026-07-21 (1-month, 23 days)  -> $12,245.98   (22.46%)
+====================================================================================================
